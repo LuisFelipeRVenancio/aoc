@@ -51,7 +51,7 @@ module mem (
 endmodule
 ```
 
-O primeiro código de exemplo coloca alguns pixels estáticos na tela. Note que, em relação à declaração, a palavra é  mostrada invertida na tela:
+O programa principal [`riscv.asm`](riscv.asm) alterna a tela entre vermelho, verde, azul e branco. O exemplo de pixels estáticos está em [`examples/static.asm`](examples/static.asm). Note que, em relação à declaração, a palavra é mostrada invertida na tela:
 
 ```asm
 .data	# 0x00000080 

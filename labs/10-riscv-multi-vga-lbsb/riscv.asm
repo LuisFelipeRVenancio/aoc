@@ -1,21 +1,35 @@
-.text	# 0x00000000 
+.text
 .globl _start
 _start:
-	la a0, frame_buffer	# load address of frame buffer
-	lb t0, 0(a0)		# load first byte
-	lb t1, 1(a0)		# load second byte
-	lb t2, 2(a0)		# load third byte
-	lb t3, 3(a0)		# load fourth byte
-	sb t3, 0(a0)		# store fourth byte to first byte
-	sb t2, 1(a0)		# store third byte to second byte
-	sb t1, 2(a0)		# store second byte to third byte
-	sb t0, 3(a0)		# store first byte to fourth byte
-end:
-	j end
-	
-.data	# 0x00000080 
-frame_buffer: # wrgb, cmy, white
-	.word 0xff300c03, 0x000f333c, 0xaaaaaaaa, 0x000f333c, 0xff300c03
-	.space 300-40
-	.word 0xff300c03, 0x000f333c, 0xaaaaaaaa, 0x000f333c, 0xff300c03
-frame_end:
+	la s0, frame_buffer
+	addi s1, s0, 300
+	la s2, colors
+	la s3, colors_end
+
+next_color:
+	lw t0, 0(s2)
+	mv t1, s0
+fill_screen:
+	sw t0, 0(t1)
+	addi t1, t1, 4
+	bne t1, s1, fill_screen
+
+	li t2, 5000000
+delay:
+	addi t2, t2, -1
+	bnez t2, delay
+
+	addi s2, s2, 4
+	bne s2, s3, next_color
+	la s2, colors
+	j next_color
+
+.data
+frame_buffer:
+	.space 300
+colors:
+	.word 0x30303030 # red
+	.word 0x0c0c0c0c # green
+	.word 0x03030303 # blue
+	.word 0x3f3f3f3f # white
+colors_end:
