@@ -6,6 +6,7 @@ O comando `make && make -f ../Makefile clean program` faz, portanto, as duas coi
 O processador implementa `LB`, `LBU`, `LH`, `LHU`, `LW`, `SB`, `SH` e `SW`; acessos halfword devem estar alinhados. Execute `make test-subword` para validar as operações de byte e halfword.
 
 Para economizar recursos, a resolução real de 640x480 é mapeada na memória com 20x15, onde cada byte tem o formato XXRRGGBB e representa um quadrado de 32x32 pixels na tela. Isso requer 300 bytes ou 75 palavras, pouco mais que 1/4 da nossa memória. Vejamos algumas partes relevantes do nosso código:
+Os canais RGB usam 4 bits para corresponder aos pinos VGA definidos para a placa DE0-CV.
 
 ```verilog
   // power-on reset
