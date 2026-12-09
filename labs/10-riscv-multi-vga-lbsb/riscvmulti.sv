@@ -4,26 +4,22 @@ module riscvmulti (
     output [31:0] Address, 
     output [31:0] WriteData,
     output 	      MemWrite,
-    input  [31:0] ReadData,
-    input  [31:0] Switches,
-    output reg [31:0] LEDs);
-
-    localparam [31:0] SWITCH_ADDR = 32'h10000000;
-    localparam [31:0] LED_ADDR = 32'h10000004;
+    input  [31:0] ReadData);
 
     logic [31:0] instr, PC = 0;
+    wire isSubwordStore;
+    wire [31:0] LoadData, StoreData;
 
     wire writeBackEn = (state == EXECUTE && (isALUreg || isALUimm || isJAL || isJALR || isAUIPC || isLUI)) || (state == WAIT_DATA && isLoad);
-    wire [31:0] writeBackData = (state == WAIT_DATA && isLoad && Address == SWITCH_ADDR) ? Switches :
-                               (state == WAIT_DATA && isLoad) ? ReadData :
+    wire [31:0] writeBackData = (state == WAIT_DATA && isLoad) ? LoadData :
                                (isJAL || isJALR) ? PCplus4 :
                                isAUIPC ? (PC + Uimm) :
                                isLUI ? Uimm :
                                ALUResult;
     wire [31:0] LoadStoreAddress = rs1 + (isStore ? Simm : Iimm);
     assign Address = (state == FETCH_INSTR || state == WAIT_INSTR) ? PC : LoadStoreAddress;
-    assign MemWrite = (state == STORE && Address != LED_ADDR);
-    assign WriteData = rs2;
+    assign MemWrite = (state == STORE || state == STORE_WRITE);
+    assign WriteData = (state == STORE_WRITE) ? StoreData : rs2;
 
     // The 10 RISC-V instructions
     wire isALUreg  =  (instr[6:0] == 7'b0110011); // rd <- rs1 OP rs2   
@@ -52,6 +48,28 @@ module riscvmulti (
     // function codes
     wire [2:0] funct3 = instr[14:12];
     wire [6:0] funct7 = instr[31:25];
+
+    wire isLoadByte = isLoad && (funct3 == 3'b000);
+    wire isLoadHalf = isLoad && (funct3 == 3'b001);
+    wire isLoadByteUnsigned = isLoad && (funct3 == 3'b100);
+    wire isLoadHalfUnsigned = isLoad && (funct3 == 3'b101);
+    wire isStoreByte = isStore && (funct3 == 3'b000);
+    wire isStoreHalf = isStore && (funct3 == 3'b001);
+    assign isSubwordStore = isStoreByte || isStoreHalf;
+
+    wire [31:0] shiftedLoadData = ReadData >> {Address[1:0], 3'b000};
+    assign LoadData = isLoadByte ? {{24{shiftedLoadData[7]}}, shiftedLoadData[7:0]} :
+                      isLoadHalf ? {{16{shiftedLoadData[15]}}, shiftedLoadData[15:0]} :
+                      isLoadByteUnsigned ? {24'b0, shiftedLoadData[7:0]} :
+                      isLoadHalfUnsigned ? {16'b0, shiftedLoadData[15:0]} :
+                      ReadData;
+
+    wire [4:0] byteShift = {Address[1:0], 3'b000};
+    wire [4:0] halfShift = {Address[1], 4'b0000};
+    wire [31:0] shiftedStoreMask = isStoreByte ? (32'hff << byteShift) : (32'hffff << halfShift);
+    wire [31:0] shiftedStoreData = isStoreByte ? ((rs2 & 32'hff) << byteShift) :
+                                                  ((rs2 & 32'hffff) << halfShift);
+    assign StoreData = (ReadData & ~shiftedStoreMask) | shiftedStoreData;
 
     // The registers bank
     reg [31:0] RegisterBank [0:31];
@@ -140,13 +158,14 @@ module riscvmulti (
     localparam LOAD        = 4;
     localparam WAIT_DATA   = 5;
     localparam STORE       = 6;
-    reg [2:0] state = FETCH_INSTR;
+    localparam STORE_READ  = 7;
+    localparam STORE_WRITE = 8;
+    reg [3:0] state = FETCH_INSTR;
 
     always @(posedge clk)
         if (reset) begin
             PC    <= 0;
             state <= FETCH_INSTR;
-            LEDs  <= 0;
         end else begin
             if (writeBackEn) begin
                 RegisterBank[rdId_A3] <= writeBackData;
@@ -170,7 +189,7 @@ module riscvmulti (
                         PC <= PCNext;
                     end
                     state <= isLoad  ? LOAD  : 
-                             isStore ? STORE : 
+                             isStore ? (isSubwordStore ? STORE_READ : STORE) :
                                        FETCH_INSTR;
                 end
                 LOAD: begin
@@ -179,10 +198,13 @@ module riscvmulti (
                 WAIT_DATA: begin
                     state <= FETCH_INSTR;
                 end
+                STORE_READ: begin
+                    state <= STORE_WRITE;
+                end
                 STORE: begin
-                    if (Address == LED_ADDR) begin
-                        LEDs <= rs2;
-                    end
+                    state <= FETCH_INSTR;
+                end
+                STORE_WRITE: begin
                     state <= FETCH_INSTR;
                 end
             endcase 

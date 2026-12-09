@@ -14,6 +14,8 @@ module top #(parameter VGA_BITS = 8) (
   wire [31:0] pc, instr;
   wire [31:0] writedata, addr, readdata;
   wire [31:0] vaddr, vdata;
+  wire isIO  = addr[8]; // 0x0000_0100
+  wire isRAM = !isIO;
   wire [ 7:0] vbyte = vaddr[1] ? (vaddr[0] ? vdata[31:24] : vdata[23:16])
                                : (vaddr[0] ? vdata[15: 8] : vdata[ 7: 0]);
   integer counter = 0; 
@@ -36,14 +38,12 @@ module top #(parameter VGA_BITS = 8) (
   riscvmulti cpu(clk, reset, addr, writedata, memwrite, readdata);
 
   // memory 
-  mem ram(clk, memwrite, addr, writedata, readdata, 'h200 + vaddr, vdata);
+  mem ram(clk, memwrite & isRAM, addr, writedata, readdata, 'h200 + vaddr, vdata);
 
   // VGA controller
   vga gpu(VGA_CLK, reset, VGA_HS, VGA_VS, VGA_DA, vaddr);
 
   // memory-mapped i/o
-  wire isIO  = addr[8]; // 0x0000_0100
-  wire isRAM = !isIO;
   localparam IO_LEDS_bit = 2; // 0x0000_0104
   localparam IO_HEX_bit  = 3; // 0x0000_0108
   reg [23:0] hex_digits; // memory-mapped I/O register for HEX

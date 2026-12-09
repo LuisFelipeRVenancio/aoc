@@ -53,3 +53,8 @@ simul: *.sv
 	vvp a.out 
 # 	$(VIEWER) dump.vcd
 # 	$(VIEWER) dump.vcd config.gtkw
+
+.PHONY: test-subword
+test-subword:
+	$(CC) $(FLAGS) -s riscvmulti_subword_tb -o riscvmulti_subword_test.out riscvmulti.sv tests/riscvmulti_subword_tb.sv
+	vvp riscvmulti_subword_test.out

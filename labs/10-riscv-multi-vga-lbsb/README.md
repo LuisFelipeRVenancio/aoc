@@ -3,6 +3,7 @@
 O objetivo desta prática é adicionar instruções de manipulação de bytes ao processor RISC-V multiciclo. Estamos usando um [gerador de vídeo no padrão VGA](vga.sv) que calcula um endereço de memória e busca dados em um *frame buffer* para apresentar na tela. O `Makefile` desta pasta processa o arquivo [`riscv.asm`](riscv.asm), gera o arquivo `.hex` para  a memória e faz a simulação, enquanto [o da pasta superior](../Makefile) pode ser usado para programar a placa. 
 
 O comando `make && make -f ../Makefile clean program` faz, portanto, as duas coisas.  
+O processador implementa `LB`, `LBU`, `LH`, `LHU`, `LW`, `SB`, `SH` e `SW`; acessos halfword devem estar alinhados. Execute `make test-subword` para validar as operações de byte e halfword.
 
 Para economizar recursos, a resolução real de 640x480 é mapeada na memória com 20x15, onde cada byte tem o formato XXRRGGBB e representa um quadrado de 32x32 pixels na tela. Isso requer 300 bytes ou 75 palavras, pouco mais que 1/4 da nossa memória. Vejamos algumas partes relevantes do nosso código:
 
